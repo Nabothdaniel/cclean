@@ -1,0 +1,30 @@
+@import "tailwindcss";
+@source "../../site/index.html";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --color-accent: #c2410c;
+}
+
+@layer base {
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  :focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; border-radius: 6px; }
+  .dark :focus-visible { outline-color: #93c5fd; }
+}
+
+@layer components {
+  .eyebrow { @apply text-xs font-medium uppercase tracking-[.22em] text-neutral-600 dark:text-neutral-400; }
+  .acc { @apply font-serif italic font-normal text-indigo-600 dark:text-indigo-300; }
+  .btn { @apply inline-flex items-center justify-center rounded-full px-5 py-2.5 text-sm font-medium no-underline transition hover:opacity-90; }
+  .btn-dark { @apply bg-neutral-900 text-white dark:bg-white dark:text-neutral-900; }
+  .btn-ghost { @apply border border-neutral-300 bg-white/70 text-neutral-900 dark:border-neutral-600 dark:bg-transparent dark:text-neutral-100; }
+  .btn-accent { @apply bg-accent text-white; }
+  .card { @apply min-w-0 rounded-2xl border border-black/10 bg-white/80 p-5 shadow-sm dark:border-white/10 dark:bg-neutral-900/80; }
+  .cmd { @apply min-w-0 my-2 flex items-stretch overflow-hidden rounded-xl border border-black/10 bg-neutral-100 dark:border-white/10 dark:bg-neutral-800; }
+  .cmd code { @apply min-w-0 flex-1 overflow-x-auto whitespace-pre px-3.5 py-2.5 font-mono text-[13px] leading-6; }
+  .cmd button { @apply min-w-[5rem] border-l border-black/10 bg-white px-3 text-sm font-medium hover:bg-neutral-50 dark:border-white/10 dark:bg-neutral-900 dark:hover:bg-neutral-700; }
+  .ic { @apply rounded bg-neutral-200/70 px-1.5 py-0.5 font-mono text-[0.85em] dark:bg-neutral-800; }
+  .sha { @apply break-all font-mono text-xs leading-5 text-neutral-600 dark:text-neutral-400; }
+}
