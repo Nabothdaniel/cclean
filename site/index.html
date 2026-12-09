@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cclean – clear dev caches before they fill your disk</title>
+<meta name="description" content="cclean is a small, dependency-free, open-source CLI that shows your disk space and dev cache sizes, deletes caches on demand, and can run a background watcher that clears them when free space is low.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b6b5d'/%3E%3Cpath d='M9 22l5-12 3 7 2-4 4 9' stroke='white' stroke-width='2.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#fbfbf9;--fg:#1a1d1c;--muted:#515957;--card:#ffffff;--line:#d9ddda;
+  --accent:#0b6b5d;--accent-fg:#ffffff;--code-bg:#f0f2ef;--hl:#e3f3ef;--warn-bg:#fff6e0;--warn-line:#c99a1c;
+  --focus:#1a56db;
+}
+:root[data-theme=dark]{
+  --bg:#101312;--fg:#eceeed;--muted:#a7b0ad;--card:#171b1a;--line:#2c3331;
+  --accent:#4cc9b0;--accent-fg:#06201b;--code-bg:#1d2321;--hl:#12302a;--warn-bg:#2b2410;--warn-line:#b38a1a;
+  --focus:#8ab4ff;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme=light]){
+    --bg:#101312;--fg:#eceeed;--muted:#a7b0ad;--card:#171b1a;--line:#2c3331;
+    --accent:#4cc9b0;--accent-fg:#06201b;--code-bg:#1d2321;--hl:#12302a;--warn-bg:#2b2410;--warn-line:#b38a1a;
+    --focus:#8ab4ff;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:1rem/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--accent)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:4px}
+.skip{position:absolute;left:-999px;top:0;background:var(--accent);color:var(--accent-fg);padding:.5rem 1rem;z-index:10}
+.skip:focus{left:0}
+.wrap{max-width:60rem;margin:0 auto;padding:0 1.25rem}
+header.top{display:flex;justify-content:space-between;align-items:center;padding:1rem 0;gap:1rem}
+.brand{font-weight:700;font-size:1.15rem;letter-spacing:-.01em;text-decoration:none;color:var(--fg)}
+nav ul{display:flex;gap:1rem;list-style:none;margin:0;padding:0;flex-wrap:wrap;align-items:center}
+nav a{color:var(--fg);text-decoration:none}
+nav a:hover{text-decoration:underline}
+button,.btn{font:inherit;cursor:pointer}
+.theme{background:none;border:1px solid var(--line);color:var(--fg);border-radius:.5rem;padding:.3rem .7rem}
+.hero{padding:2.5rem 0 1.5rem}
+h1{font-size:clamp(1.9rem,5vw,2.9rem);line-height:1.15;margin:0 0 .75rem;letter-spacing:-.02em}
+.lead{font-size:1.2rem;color:var(--muted);max-width:42rem;margin:0 0 1.5rem}
+h2{font-size:1.5rem;margin:3rem 0 .75rem;letter-spacing:-.01em}
+h3{font-size:1.1rem;margin:0 0 .5rem}
+.btn{display:inline-block;background:var(--accent);color:var(--accent-fg);border:2px solid var(--accent);border-radius:.55rem;padding:.55rem 1.1rem;font-weight:600;text-decoration:none}
+.btn.alt{background:transparent;color:var(--accent)}
+.btn:hover{filter:brightness(1.08)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:.8rem;padding:1.1rem 1.25rem}
+.grid{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr))}
+ul.plain{padding-left:1.2rem;margin:.4rem 0}
+.os{margin:1rem 0;border:1px solid var(--line);border-radius:.8rem;background:var(--card);padding:1.1rem 1.25rem}
+.os.match{border:2px solid var(--accent);background:var(--hl)}
+.os h3{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+.badge{display:none;font-size:.78rem;font-weight:700;background:var(--accent);color:var(--accent-fg);border-radius:999px;padding:.1rem .6rem}
+.os.match .badge{display:inline-block}
+.cmd{display:flex;align-items:stretch;margin:.5rem 0;border:1px solid var(--line);border-radius:.5rem;background:var(--code-bg);overflow:hidden}
+.cmd code{flex:1;padding:.6rem .8rem;overflow-x:auto;white-space:pre;font:.92rem/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.cmd button{border:0;border-left:1px solid var(--line);background:var(--card);color:var(--fg);padding:0 .9rem;min-width:5.2rem}
+.cmd button:hover{background:var(--hl)}
+code.i{background:var(--code-bg);padding:.1rem .35rem;border-radius:.3rem;font:.9em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{text-align:left;padding:.5rem .6rem;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600}
+.scroll{overflow-x:auto}
+.note{background:var(--warn-bg);border-left:4px solid var(--warn-line);padding:.7rem 1rem;border-radius:.4rem;margin:1rem 0}
+.sha{font:.8rem/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;word-break:break-all;color:var(--muted)}
+.dl{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr))}
+.dl .card p{margin:.3rem 0}
+footer{margin:4rem 0 2rem;color:var(--muted);font-size:.92rem;border-top:1px solid var(--line);padding-top:1rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:30rem){.cmd button{min-width:4.2rem;padding:0 .6rem}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="wrap">
+<header class="top">
+  <a class="brand" href="#">cclean</a>
+  <nav aria-label="Main"><ul>
+    <li><a href="#install">Install</a></li>
+    <li><a href="#deleted">What gets deleted</a></li>
+    <li><a href="#config">Config</a></li>
+    <li><a href="https://github.com/Nabothdaniel/cclean">GitHub</a></li>
+    <li><button class="theme" id="theme" type="button" aria-label="Switch colour theme">Theme</button></li>
+  </ul></nav>
+</header>
+
+<main id="main">
+<section class="hero" aria-labelledby="pitch">
+  <h1 id="pitch">Clear dev caches before they eat your disk.</h1>
+  <p class="lead">cclean is a small command-line tool that shows how much space your package-manager and editor caches use, deletes them on request, and can run quietly in the background to clear them when free space gets low.</p>
+  <p><a class="btn" href="#downloads">Download v0.1.0</a> <a class="btn alt" href="#install">Install steps</a></p>
+  <p class="sr" id="osdetected" aria-live="polite"></p>
+</section>
+
+<section aria-labelledby="what">
+  <h2 id="what">What it does</h2>
+  <div class="grid">
+    <div class="card"><h3>See</h3><p><code class="i">cclean status</code> shows disk usage, the size of each cache (npm, yarn, pnpm, pip, cargo, go, VS Code, temp), and whether the background daemon is running.</p></div>
+    <div class="card"><h3>Delete</h3><p><code class="i">cclean clean</code> lets you pick caches from a list. <code class="i">cclean scan</code> finds old <code class="i">node_modules</code>, <code class="i">target</code>, <code class="i">.next</code> folders you haven't touched in a while.</p></div>
+    <div class="card"><h3>Automate</h3><p>A background daemon checks once an hour by default. When free space is low or caches grow past a limit, it clears the caches you listed in its config.</p></div>
+  </div>
+  <p>Pure Python 3.8+, no dependencies, MIT licensed. Runs on Windows, macOS and Linux.</p>
+</section>
+
+<section id="install" aria-labelledby="install-h">
+  <h2 id="install-h">Install</h2>
+  <p>You need Python 3.8 or newer and <a href="https://pipx.pypa.io/">pipx</a>. All three systems are shown; yours is highlighted if we can detect it.</p>
+  <div class="note"><strong>Not on PyPI yet.</strong> Until it is, install straight from the release file. <code class="i">pipx install cclean</code> will only work once it has been published.</div>
+
+  <div class="os" id="os-windows" data-os="windows">
+    <h3>Windows <span class="badge">Your system</span></h3>
+    <p>Install:</p>
+    <div class="cmd"><code>pipx install https://github.com/Nabothdaniel/cclean/releases/download/v0.1.0/cclean-0.1.0-py3-none-any.whl</code><button type="button">Copy</button></div>
+    <p>Enable background mode (adds <code class="i">cclean.vbs</code> to your Startup folder and starts the daemon now):</p>
+    <div class="cmd"><code>cclean install</code><button type="button">Copy</button></div>
+    <p>Uninstall:</p>
+    <div class="cmd"><code>cclean uninstall
+pipx uninstall cclean</code><button type="button">Copy</button></div>
+    <p class="sha">Config: %APPDATA%\cclean\config.json &nbsp;·&nbsp; Log: %LOCALAPPDATA%\cclean\cclean.log</p>
+  </div>
+
+  <div class="os" id="os-macos" data-os="macos">
+    <h3>macOS <span class="badge">Your system</span></h3>
+    <p>Install:</p>
+    <div class="cmd"><code>pipx install https://github.com/Nabothdaniel/cclean/releases/download/v0.1.0/cclean-0.1.0-py3-none-any.whl</code><button type="button">Copy</button></div>
+    <p>Enable background mode (writes a LaunchAgent to <code class="i">~/Library/LaunchAgents/com.cclean.agent.plist</code> and loads it):</p>
+    <div class="cmd"><code>cclean install</code><button type="button">Copy</button></div>
+    <p>Uninstall:</p>
+    <div class="cmd"><code>cclean uninstall
+pipx uninstall cclean</code><button type="button">Copy</button></div>
+    <p class="sha">Config and log: ~/Library/Application Support/cclean/</p>
+  </div>
+
+  <div class="os" id="os-linux" data-os="linux">
+    <h3>Linux <span class="badge">Your system</span></h3>
+    <p>Install:</p>
+    <div class="cmd"><code>pipx install https://github.com/Nabothdaniel/cclean/releases/download/v0.1.0/cclean-0.1.0-py3-none-any.whl</code><button type="button">Copy</button></div>
+    <p>Enable background mode (writes <code class="i">~/.config/systemd/user/cclean.service</code> and enables it with <code class="i">systemctl --user</code>):</p>
+    <div class="cmd"><code>cclean install</code><button type="button">Copy</button></div>
+    <p>To start it at boot rather than at login, run <code class="i">loginctl enable-linger $USER</code>. Without systemd, <code class="i">cclean install</code> still writes the unit file but prints a note to add <code class="i">cclean start</code> to your login script instead.</p>
+    <p>Uninstall:</p>
+    <div class="cmd"><code>cclean uninstall
+pipx uninstall cclean</code><button type="button">Copy</button></div>
+    <p class="sha">Config: ~/.config/cclean/config.json &nbsp;·&nbsp; Log: ~/.local/state/cclean/cclean.log</p>
+  </div>
+
+  <p>Prefer to see what it will do first? <code class="i">cclean daemon --once --dry-run</code> runs one check and only logs what it would delete.</p>
+</section>
+
+<section id="downloads" aria-labelledby="dl-h">
+  <h2 id="dl-h">Download v0.1.0</h2>
+  <p>Files come from the <a href="https://github.com/Nabothdaniel/cclean/releases/latest">latest GitHub Release</a>. Check the SHA-256 after downloading (<code class="i">sha256sum FILE</code> on Linux, <code class="i">shasum -a 256 FILE</code> on macOS, <code class="i">certutil -hashfile FILE SHA256</code> on Windows).</p>
+  <div class="dl">
+    <div class="card">
+      <h3>Wheel</h3>
+      <p><a class="btn" href="https://github.com/Nabothdaniel/cclean/releases/latest/download/cclean-0.1.0-py3-none-any.whl" download>cclean-0.1.0-py3-none-any.whl</a></p>
+      <p>SHA-256:</p><p class="sha" id="sha-whl">@@WHEEL_SHA@@</p>
+    </div>
+    <div class="card">
+      <h3>Source zip</h3>
+      <p><a class="btn" href="https://github.com/Nabothdaniel/cclean/releases/latest/download/cclean-0.1.0.zip" download>cclean-0.1.0.zip</a></p>
+      <p>SHA-256:</p><p class="sha" id="sha-zip">@@ZIP_SHA@@</p>
+    </div>
+  </div>
+  <p>The release also has the sdist (<code class="i">.tar.gz</code>) and a <code class="i">SHA256SUMS</code> file covering every file.</p>
+</section>
+
+<section id="deleted" aria-labelledby="del-h">
+  <h2 id="del-h">What gets deleted</h2>
+  <p>cclean empties the <em>contents</em> of these cache folders and leaves the folders themselves. Nothing outside them is deleted by default.</p>
+  <div class="scroll"><table>
+    <thead><tr><th scope="col">Name</th><th scope="col">Windows</th><th scope="col">macOS</th><th scope="col">Linux</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">npm</th><td>%LOCALAPPDATA%\npm-cache</td><td>~/.npm/_cacache</td><td>~/.npm/_cacache</td></tr>
+      <tr><th scope="row">yarn</th><td>%LOCALAPPDATA%\Yarn\Cache</td><td>~/Library/Caches/Yarn</td><td>~/.cache/yarn</td></tr>
+      <tr><th scope="row">pnpm</th><td>%LOCALAPPDATA%\pnpm\store, \pnpm-cache</td><td>~/Library/pnpm/store, ~/Library/Caches/pnpm</td><td>~/.local/share/pnpm/store, ~/.cache/pnpm</td></tr>
+      <tr><th scope="row">pip</th><td>%LOCALAPPDATA%\pip\Cache</td><td>~/Library/Caches/pip</td><td>~/.cache/pip</td></tr>
+      <tr><th scope="row">cargo</th><td colspan="3">~/.cargo/registry/cache and ~/.cargo/registry/src</td></tr>
+      <tr><th scope="row">go</th><td>%LOCALAPPDATA%\go-build</td><td>~/Library/Caches/go-build</td><td>~/.cache/go-build</td></tr>
+      <tr><th scope="row">vscode</th><td>%APPDATA%\Code\ (Cache, CachedData, CachedExtensionVSIXs)</td><td>~/Library/Application Support/Code/ (same three)</td><td>~/.config/Code/ (same three)</td></tr>
+      <tr><th scope="row">temp</th><td>everything inside %TEMP%</td><td colspan="2">not used (Windows only)</td></tr>
+    </tbody>
+  </table></div>
+  <div class="note">
+    <p style="margin:.2rem 0"><strong>Things that only happen if you ask for them:</strong></p>
+    <ul class="plain">
+      <li><code class="i">gradle</code> (<code class="i">~/.gradle/caches</code>) and <code class="i">docker</code> (runs <code class="i">docker system prune -af</code>) are not in the daemon's default list. <code class="i">cclean clean --all</code> <em>does</em> include them if they are present.</li>
+      <li><code class="i">cclean scan PATH --delete</code> removes old <code class="i">node_modules</code>, <code class="i">.next</code>, <code class="i">__pycache__</code>, <code class="i">.gradle</code> and Rust/Maven <code class="i">target</code> folders under the path you give it, after a confirmation prompt. The daemon only does this if you set <code class="i">scan_auto_delete</code> to true and list <code class="i">scan_paths</code>.</li>
+    </ul>
+  </div>
+  <p>Not sure? <code class="i">cclean daemon --once --dry-run</code> previews everything the daemon would do and deletes nothing. <code class="i">cclean clean --dry-run</code> does the same for manual cleaning.</p>
+  <div class="cmd"><code>cclean daemon --once --dry-run</code><button type="button">Copy</button></div>
+</section>
+
+<section id="config" aria-labelledby="cfg-h">
+  <h2 id="cfg-h">Config reference</h2>
+  <p><code class="i">cclean config --init</code> creates the file, <code class="i">cclean config --path</code> prints where it is. Edits are picked up on the daemon's next cycle.</p>
+  <div class="scroll"><table>
+    <thead><tr><th scope="col">Key</th><th scope="col">Default</th><th scope="col">Meaning</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><code class="i">check_interval_minutes</code></th><td>60</td><td>How often to check</td></tr>
+      <tr><th scope="row"><code class="i">min_free_gb</code></th><td>20</td><td>Clean when free space drops below this</td></tr>
+      <tr><th scope="row"><code class="i">max_cache_gb</code></th><td>5</td><td>Clean when the listed caches exceed this</td></tr>
+      <tr><th scope="row"><code class="i">auto_clean</code></th><td>true</td><td>false = only notify, never delete</td></tr>
+      <tr><th scope="row"><code class="i">caches</code></th><td>npm, yarn, pnpm, pip, cargo, go, vscode, temp</td><td>What the daemon may clear</td></tr>
+      <tr><th scope="row"><code class="i">scan_paths</code></th><td>[]</td><td>Project folders to scan for old build junk</td></tr>
+      <tr><th scope="row"><code class="i">scan_days</code></th><td>30</td><td>"Old" means untouched this many days</td></tr>
+      <tr><th scope="row"><code class="i">scan_auto_delete</code></th><td>false</td><td>Opt in to auto-deleting old node_modules etc.</td></tr>
+      <tr><th scope="row"><code class="i">notify</code></th><td>true</td><td>Desktop notification after a cleanup</td></tr>
+    </tbody>
+  </table></div>
+</section>
+</main>
+
+<footer>
+  <p>cclean is open source under the MIT licence. <a href="https://github.com/Nabothdaniel/cclean">Source, issues and README on GitHub</a>.</p>
+</footer>
+</div>
+
+<script>
+(function(){
+  // theme toggle (persisted); default follows the system setting
+  var root=document.documentElement,btn=document.getElementById('theme');
+  var saved=null;try{saved=localStorage.getItem('theme')}catch(e){}
+  if(saved)root.setAttribute('data-theme',saved);
+  btn.addEventListener('click',function(){
+    var cur=root.getAttribute('data-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+    var next=cur==='dark'?'light':'dark';
+    root.setAttribute('data-theme',next);try{localStorage.setItem('theme',next)}catch(e){}
+  });
+
+  // OS detection: highlight, never hide
+  var p=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||'';
+  var ua=navigator.userAgent||'';
+  var s=(p+' '+ua).toLowerCase(),os=null;
+  if(/win/.test(p.toLowerCase())||/windows/.test(s))os='windows';
+  else if(/iphone|ipad|android/.test(s))os=null;
+  else if(/mac/.test(s))os='macos';
+  else if(/linux|x11|cros/.test(s))os='linux';
+  if(os){
+    var el=document.getElementById('os-'+os);
+    if(el){el.classList.add('match');
+      document.getElementById('osdetected').textContent='We think you are on '+el.querySelector('h3').firstChild.textContent.trim()+'; its steps are highlighted below.';}
+  }
+
+  // copy buttons
+  document.querySelectorAll('.cmd').forEach(function(box){
+    var b=box.querySelector('button'),code=box.querySelector('code');
+    b.setAttribute('aria-label','Copy command: '+code.textContent.split('\n')[0]);
+    b.addEventListener('click',function(){
+      var text=code.textContent;
+      function done(ok){b.textContent=ok?'Copied':'Press Ctrl+C';setTimeout(function(){b.textContent='Copy'},1800);}
+      if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(function(){done(true)},fallback);}
+      else fallback();
+      function fallback(){
+        var r=document.createRange();r.selectNodeContents(code);var sel=getSelection();sel.removeAllRanges();sel.addRange(r);
+        var ok=false;try{ok=document.execCommand('copy')}catch(e){}done(ok);
+      }
+    });
+  });
+})();
+</script>
+</body>
+</html>
